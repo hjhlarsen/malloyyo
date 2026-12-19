@@ -1,9 +1,15 @@
-#" BasicOps sign-up requests: one row per submission of the sign-up flow, with marketing attribution and whether a workspace was created.
-#(agent) One row per sign-up request (B_SignupRequest). has_workspace is true when the sign-up produced a workspace (workspace_id is set); step is how far through the flow it got. Use signup_month / signup_week for trends and utm_source, utm_medium, utm_campaign, referrer or partner for attribution. Personal data (names, email address, phone, IP, cookies, free text) is deliberately not exposed: only email_domain and *_length fields are. Test accounts are flagged by is_test_account.
-source: signup_requests is rds.table("B_SignupRequest") extend {
+// The sign-up table with every column and the fields derived from the personal ones. Not published.
+// signup_requests below is a query over it that selects only the fields listed there, so what it
+// publishes is plain columns: the personal ones do not exist on it, and a column added to
+// B_SignupRequest later stays hidden until someone lists it in that select.
+source: signup_base is rds.table("B_SignupRequest") extend {
   primary_key: Id
 
-  join_one: company is rds.table("B_Company") extend { primary_key: Id } on CompanyId = company.Id
+  # Only what the views read: the workspace's contact address, billing ids and the like are not exposed.
+  join_one: company is rds.table("B_Company") extend {
+    primary_key: Id
+    accept: Id, Name, TestAccount
+  } on CompanyId = company.Id
 
   dimension:
     created_at is `Created`
@@ -32,17 +38,12 @@ source: signup_requests is rds.table("B_SignupRequest") extend {
     department is `Department`
     industry is `Industry`
     team_size is `TeamSize`
-    team is `Team`
-    goals is `Goals`
-    motivated is `Motivated`
-    learn is `Learn`
     partner is `Partner`
     environment is `Environment`
     referrer is `Referrer`
     referral_program is `ReferralProgram`
     referrer_company_id is `ReferrerCompanyId`
     cloud_signup is `CloudSignup`
-    geolocation is `Geolocation`
     promotion_code is `PromotionCode`
     utm_source is `UtmSource`
     utm_medium is `UtmMedium`
@@ -78,6 +79,69 @@ source: signup_requests is rds.table("B_SignupRequest") extend {
     email_domain is pick lower(substr(`Email`, strpos(`Email`, '@') + 1)) when strpos(`Email`, '@') > 0 else null
     company_name_entered_length is length(`CompanyName`::string)
     has_phone is length(`Phone`::string) > 0
+    # Whether the free-text answers were filled in. The answers themselves are not exposed: people type names and company details into them.
+    has_goals is length(`Goals`::string) > 0
+    has_team is length(`Team`::string) > 0
+    has_motivated is length(`Motivated`::string) > 0
+    has_learn is length(`Learn`::string) > 0
+}
+
+#" BasicOps sign-up requests: one row per submission of the sign-up flow, with marketing attribution and whether a workspace was created.
+#(agent) One row per sign-up request (B_SignupRequest). has_workspace is true when the sign-up produced a workspace (workspace_id is set); step is how far through the flow it got. Use signup_month / signup_week for trends and utm_source, utm_medium, utm_campaign, referrer or partner for attribution. Personal data is not exposed and cannot be queried: names, email address, phone, IP, cookies, query string, URLs, location and the free-text answers are hidden, and only derived fields remain (email_domain, referrer_label, has_phone, has_goals, *_length). Only the fields listed here exist on this source. Test accounts are flagged by is_test_account.
+source: signup_requests is signup_base -> {
+  select:
+    Id
+    created_at
+    signup_day
+    signup_week
+    signup_month
+    signup_year
+    workspace_id
+    has_workspace
+    company_name
+    is_test_account
+    state
+    step
+    version
+    plan
+    plan_name
+    org_size
+    is_free
+    is_mobile
+    is_webex_visitor
+    workspace_email_sent
+    screen_width
+    screen_height
+    department
+    industry
+    team_size
+    partner
+    environment
+    referrer
+    referral_program
+    referrer_company_id
+    cloud_signup
+    promotion_code
+    utm_source
+    utm_medium
+    utm_campaign
+    utm_content
+    utm_term
+    utm_creative
+    utm_referrer
+    has_referrer_url
+    referrer_label
+    referrer_kind
+    webex_surface
+    email_domain
+    company_name_entered_length
+    has_phone
+    has_goals
+    has_team
+    has_motivated
+    has_learn
+} extend {
+  primary_key: Id
 
   measure:
     signups is count()
