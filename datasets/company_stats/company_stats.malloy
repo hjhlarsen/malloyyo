@@ -5,7 +5,10 @@
 source: company_stats is rds.table("B_CompanyStats") extend {
   primary_key: Id
 
-  join_one: company is rds.table("B_Company") extend { primary_key: Id } on CompanyId = company.Id
+  join_one: company is rds.table("B_Company") extend {
+    primary_key: Id
+    accept: Id, Name, Plan2, State, Created, TestAccount, Disabled, PlanConfiguration
+  } on CompanyId = company.Id
   join_one: plan_config is rds.table("B_PlanConfiguration") extend { primary_key: Id }
     on company.PlanConfiguration = plan_config.Id
 

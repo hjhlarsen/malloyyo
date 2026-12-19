@@ -3,7 +3,10 @@
 source: user_stats is rds.table("B_UserStats") extend {
   primary_key: Id
 
-  join_one: company is rds.table("B_Company") extend { primary_key: Id } on CompanyId = company.Id
+  join_one: company is rds.table("B_Company") extend {
+    primary_key: Id
+    accept: Id, Name, TestAccount
+  } on CompanyId = company.Id
 
   dimension:
     stat_date is Created

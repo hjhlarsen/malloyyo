@@ -4,7 +4,10 @@ source: spark_onboarding is rds.table("B_SparkOnboarding") extend {
   primary_key: Id
   except: StatedReasonSummary
 
-  join_one: company is rds.table("B_Company") extend { primary_key: Id } on CompanyId = company.Id
+  join_one: company is rds.table("B_Company") extend {
+    primary_key: Id
+    accept: Id, Name, TestAccount
+  } on CompanyId = company.Id
 
   dimension:
     workspace_id is `CompanyId`
